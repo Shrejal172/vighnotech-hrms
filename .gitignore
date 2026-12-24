@@ -1,0 +1,15 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Uploaded files and user documents
+server/uploads/*
+!server/uploads/.gitkeep
+
+node_modules
+.env
+.DS_Store
+*.log
+dist
+build
