@@ -15,6 +15,7 @@ import Modal from '../components/Modal';
 import ConfirmModal from '../components/ConfirmModal';
 import StatusBadge from '../components/StatusBadge';
 import ApprovedLeaveCalendar from '../components/ApprovedLeaveCalendar';
+import FilterBar, { FILTER_INPUT_CLASS, FILTER_SELECT_CLASS } from '../components/FilterBar';
 
 const INITIAL_FORM = {
   employee: '',
@@ -30,7 +31,7 @@ const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const Leave = () => {
   const { user } = useAuth();
   const toast = useToast();
-  const isAdminOrHR = user?.role === 'admin' || user?.role === 'hr';
+  const isHR = user?.role === 'hr';
   const fileInputRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState('requests'); // 'requests' | 'calendar'
@@ -38,7 +39,7 @@ const Leave = () => {
   const [hasEmployeeRecord, setHasEmployeeRecord] = useState(true);
   const [loading, setLoading] = useState(true);
 
-  // Admin/HR metadata & filters
+  // HR metadata & filters
   const [employees, setEmployees] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [search, setSearch] = useState('');
@@ -69,7 +70,7 @@ const Leave = () => {
       if (typeFilter) params.type = typeFilter;
       if (statusFilter) params.status = statusFilter;
 
-      if (isAdminOrHR) {
+      if (isHR) {
         if (search.trim()) params.search = search.trim();
         if (departmentFilter) params.department = departmentFilter;
         if (roleFilter) params.role = roleFilter;
@@ -86,7 +87,7 @@ const Leave = () => {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdminOrHR, search, departmentFilter, roleFilter, typeFilter, statusFilter]);
+  }, [isHR, search, departmentFilter, roleFilter, typeFilter, statusFilter]);
 
   useEffect(() => {
     const timer = setTimeout(fetchLeavesData, 200);
@@ -94,14 +95,14 @@ const Leave = () => {
   }, [fetchLeavesData]);
 
   useEffect(() => {
-    if (!isAdminOrHR) return;
+    if (!isHR) return;
     getEmployees()
       .then((res) => {
         setEmployees(res.employees || []);
         setDepartments(res.departments || []);
       })
       .catch(() => {});
-  }, [isAdminOrHR]);
+  }, [isHR]);
 
   const resetForm = () => {
     setFormData(INITIAL_FORM);
@@ -143,7 +144,7 @@ const Leave = () => {
     e.preventDefault();
     setFormError('');
 
-    if (isAdminOrHR && !formData.employee) {
+    if (isHR && !formData.employee) {
       setFormError('Please select an employee.');
       return;
     }
@@ -235,15 +236,15 @@ const Leave = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-[#1e3a5f]">
-            {isAdminOrHR ? 'Leave Management' : 'My Leaves'}
+            {isHR ? 'Leave Management' : 'My Leaves'}
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            {isAdminOrHR
+            {isHR
               ? 'Manage employee leave requests and view the approved leave calendar'
               : 'Apply for leave and track your request statuses'}
           </p>
         </div>
-        {(isAdminOrHR || hasEmployeeRecord) && (
+        {(isHR || hasEmployeeRecord) && (
           <button
             type="button"
             onClick={openApplyModal}
@@ -252,18 +253,18 @@ const Leave = () => {
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
-            {isAdminOrHR ? 'Create Leave Request' : 'Apply for Leave'}
+            {isHR ? 'Create Leave Request' : 'Apply for Leave'}
           </button>
         )}
       </div>
 
-      {/* Tabs for Admin/HR */}
-      {isAdminOrHR && (
-        <div className="flex gap-2 border-b border-slate-200">
+      {/* Tabs for HR */}
+      {isHR && (
+        <div className="flex gap-2 border-b border-slate-200 overflow-x-auto">
           <button
             type="button"
             onClick={() => setActiveTab('requests')}
-            className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
+            className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'requests'
                 ? 'border-[#1e3a5f] text-[#1e3a5f]'
                 : 'border-transparent text-slate-500 hover:text-slate-700'
@@ -274,7 +275,7 @@ const Leave = () => {
           <button
             type="button"
             onClick={() => setActiveTab('calendar')}
-            className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors ${
+            className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               activeTab === 'calendar'
                 ? 'border-[#1e3a5f] text-[#1e3a5f]'
                 : 'border-transparent text-slate-500 hover:text-slate-700'
@@ -285,85 +286,75 @@ const Leave = () => {
         </div>
       )}
 
-      {/* Calendar View (Admin/HR) */}
-      {isAdminOrHR && activeTab === 'calendar' ? (
+      {/* Calendar View (HR) */}
+      {isHR && activeTab === 'calendar' ? (
         <ApprovedLeaveCalendar departments={departments} />
       ) : (
         <>
-          {!isAdminOrHR && !hasEmployeeRecord && (
+          {!isHR && !hasEmployeeRecord && (
             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-sm text-amber-800">
-              No employee profile is linked to your account yet. Please contact HR/Admin before applying for leave.
+              No employee profile is linked to your account yet. Please contact HR before applying for leave.
             </div>
           )}
 
           {/* Filters */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-            <div className={`grid grid-cols-1 sm:grid-cols-2 ${isAdminOrHR ? 'lg:grid-cols-5' : 'lg:grid-cols-2'} gap-3`}>
-              {isAdminOrHR && (
-                <>
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search employee name or ID..."
-                    className="px-4 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-                  />
-                  <select
-                    value={departmentFilter}
-                    onChange={(e) => setDepartmentFilter(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-                  >
-                    <option value="">All Departments</option>
-                    {departments.map((dept) => (
-                      <option key={dept} value={dept}>{dept}</option>
-                    ))}
-                  </select>
-                  <select
-                    value={roleFilter}
-                    onChange={(e) => setRoleFilter(e.target.value)}
-                    className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-                  >
-                    <option value="">All Roles</option>
-                    <option value="employee">Employee</option>
-                    <option value="hr">HR</option>
-                    <option value="admin">Admin</option>
-                  </select>
-                </>
-              )}
-              <select
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-              >
-                <option value="">All Leave Types</option>
-                <option value="sick">Sick Leave</option>
-                <option value="casual">Casual Leave</option>
-                <option value="annual">Annual Leave</option>
-                <option value="unpaid">Unpaid Leave</option>
-              </select>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-              >
-                <option value="">All Statuses</option>
-                <option value="pending">Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-              </select>
-            </div>
-            {hasFilters && (
-              <div className="mt-3 flex justify-end">
-                <button
-                  type="button"
-                  onClick={clearFilters}
-                  className="text-xs font-semibold text-[#3b82f6] hover:text-[#1e3a5f]"
+          <FilterBar
+            gridClassName={isHR ? 'grid-cols-2 md:grid-cols-4 xl:grid-cols-6' : 'grid-cols-2'}
+            hasFilters={hasFilters}
+            onClear={clearFilters}
+          >
+            {isHR && (
+              <>
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search employee name or ID..."
+                  className={`${FILTER_INPUT_CLASS} col-span-2 md:col-span-4 xl:col-span-2`}
+                />
+                <select
+                  value={departmentFilter}
+                  onChange={(e) => setDepartmentFilter(e.target.value)}
+                  className={FILTER_SELECT_CLASS}
                 >
-                  Clear filters
-                </button>
-              </div>
+                  <option value="">All Departments</option>
+                  {departments.map((dept) => (
+                    <option key={dept} value={dept}>{dept}</option>
+                  ))}
+                </select>
+                <select
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value)}
+                  className={FILTER_SELECT_CLASS}
+                >
+                  <option value="">All Roles</option>
+                  <option value="employee">Employee</option>
+                  <option value="hr">HR</option>
+                </select>
+              </>
             )}
-          </div>
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className={FILTER_SELECT_CLASS}
+            >
+              <option value="">All Leave Types</option>
+              <option value="sick">Sick Leave</option>
+              <option value="casual">Casual Leave</option>
+              <option value="annual">Annual Leave</option>
+              <option value="unpaid">Unpaid Leave</option>
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className={FILTER_SELECT_CLASS}
+            >
+              <option value="">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </FilterBar>
 
           {/* Leave Requests Table */}
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -373,10 +364,10 @@ const Leave = () => {
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className={`w-full ${isAdminOrHR ? 'min-w-[920px]' : 'min-w-[700px]'}`}>
+                <table className={`w-full ${isHR ? 'min-w-[920px]' : 'min-w-[700px]'}`}>
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
-                      {isAdminOrHR && (
+                      {isHR && (
                         <th className="px-5 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Employee</th>
                       )}
                       <th className="px-5 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Type</th>
@@ -390,9 +381,10 @@ const Leave = () => {
                   <tbody className="divide-y divide-slate-200">
                     {leaves.map((leave) => {
                       const hasDoc = Boolean(leave.document?.filename || leave.document?.filepath);
+                      const docAvailable = leave.documentAvailable !== false && hasDoc;
                       return (
                         <tr key={leave._id} className="hover:bg-slate-50/80 transition-colors">
-                          {isAdminOrHR && (
+                          {isHR && (
                             <td className="px-5 py-3.5 text-sm">
                               <div className="font-semibold text-slate-900">
                                 {leave.employee?.fullName || 'Unknown Employee'}
@@ -417,7 +409,7 @@ const Leave = () => {
                             )}
                           </td>
                           <td className="px-5 py-3.5 text-sm whitespace-nowrap">
-                            {hasDoc ? (
+                            {docAvailable ? (
                               <button
                                 type="button"
                                 onClick={() => handleDownloadDoc(leave)}
@@ -428,6 +420,8 @@ const Leave = () => {
                                 </svg>
                                 Download PDF
                               </button>
+                            ) : hasDoc ? (
+                              <span className="text-xs font-medium text-amber-700">File missing</span>
                             ) : (
                               <span className="text-xs text-slate-400">None</span>
                             )}
@@ -441,7 +435,7 @@ const Leave = () => {
                             )}
                           </td>
                           <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap space-x-3">
-                            {isAdminOrHR && leave.status === 'pending' && (
+                            {isHR && leave.status === 'pending' && (
                               <>
                                 <button
                                   type="button"
@@ -465,13 +459,13 @@ const Leave = () => {
                                 </button>
                               </>
                             )}
-                            {(isAdminOrHR || leave.status === 'pending') && (
+                            {(isHR || leave.status === 'pending') && (
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget(leave)}
                                 className="text-slate-500 hover:text-red-600 font-medium"
                               >
-                                {isAdminOrHR ? 'Delete' : 'Cancel'}
+                                {isHR ? 'Delete' : 'Cancel'}
                               </button>
                             )}
                           </td>
@@ -495,9 +489,9 @@ const Leave = () => {
       <Modal
         isOpen={showModal}
         onClose={closeModal}
-        title={isAdminOrHR ? 'Create Leave Request' : 'Apply for Leave'}
+        title={isHR ? 'Create Leave Request' : 'Apply for Leave'}
         subtitle={
-          isAdminOrHR
+          isHR
             ? 'Submit a leave request on behalf of an employee.'
             : 'Provide dates, reason, and an optional supporting PDF.'
         }
@@ -510,7 +504,7 @@ const Leave = () => {
             </div>
           )}
 
-          {isAdminOrHR && (
+          {isHR && (
             <div>
               <label className="block text-sm font-medium text-slate-700 mb-1">Employee *</label>
               <select
@@ -676,9 +670,9 @@ const Leave = () => {
         onClose={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDelete}
         loading={deleting}
-        title={isAdminOrHR ? 'Delete Leave Request' : 'Cancel Leave Request'}
-        message={`Are you sure you want to ${isAdminOrHR ? 'delete' : 'cancel'} this ${deleteTarget?.type} leave request (${formatDate(deleteTarget?.startDate)} – ${formatDate(deleteTarget?.endDate)})?`}
-        confirmText={isAdminOrHR ? 'Delete Request' : 'Cancel Leave'}
+        title={isHR ? 'Delete Leave Request' : 'Cancel Leave Request'}
+        message={`Are you sure you want to ${isHR ? 'delete' : 'cancel'} this ${deleteTarget?.type} leave request (${formatDate(deleteTarget?.startDate)} – ${formatDate(deleteTarget?.endDate)})?`}
+        confirmText={isHR ? 'Delete Request' : 'Cancel Leave'}
       />
     </div>
   );

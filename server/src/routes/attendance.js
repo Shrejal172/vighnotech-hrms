@@ -12,12 +12,12 @@ const {
 const protect = require('../middleware/auth');
 const authorize = require('../middleware/authorize');
 
-router.get('/', protect, authorize('admin', 'hr'), getAttendance);
+router.get('/', protect, authorize('hr'), getAttendance);
 router.get('/my', protect, getMyAttendance);
 router.post('/checkin', protect, checkIn);
 router.put('/checkout/:id', protect, checkOut);
-router.post('/manual', protect, authorize('admin', 'hr'), createManualAttendance);
-router.put('/:id', protect, authorize('admin', 'hr'), updateAttendance);
-router.delete('/:id', protect, authorize('admin', 'hr'), deleteAttendance);
+router.post('/manual', protect, authorize('hr'), createManualAttendance);
+router.put('/:id', protect, authorize('hr'), updateAttendance);
+router.delete('/:id', protect, authorize('hr'), deleteAttendance);
 
 module.exports = router;

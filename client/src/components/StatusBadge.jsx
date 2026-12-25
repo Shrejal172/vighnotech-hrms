@@ -7,8 +7,7 @@ const STYLE_MAP = {
   'on-leave': 'bg-amber-100 text-amber-700',
 
   // Roles
-  admin: 'bg-[#1e3a5f] text-white',
-  hr: 'bg-blue-100 text-blue-800',
+  hr: 'bg-[#1e3a5f] text-white',
   employee: 'bg-slate-100 text-slate-700',
 
   // Candidate statuses
@@ -39,7 +38,6 @@ const LABEL_MAP = {
   'half-day': 'Half-Day',
   pending_setup: 'Setup Pending',
   hr: 'HR',
-  admin: 'Admin',
   employee: 'Employee'
 };
 

@@ -6,7 +6,7 @@ const Layout = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const isAdminOrHR = user?.role === 'admin' || user?.role === 'hr';
+  const isHR = user?.role === 'hr';
 
   const handleLogout = () => {
     logout();
@@ -23,7 +23,7 @@ const Layout = () => {
         </svg>
       )
     },
-    ...(isAdminOrHR
+    ...(isHR
       ? [
           {
             to: '/employees',
@@ -47,7 +47,7 @@ const Layout = () => {
       : []),
     {
       to: '/attendance',
-      label: isAdminOrHR ? 'Attendance' : 'My Attendance',
+      label: isHR ? 'Attendance' : 'My Attendance',
       icon: (
         <svg className="w-5 h-5 mr-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -56,7 +56,7 @@ const Layout = () => {
     },
     {
       to: '/leave',
-      label: isAdminOrHR ? 'Leave Management' : 'My Leaves',
+      label: isHR ? 'Leave Management' : 'My Leaves',
       icon: (
         <svg className="w-5 h-5 mr-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -66,7 +66,7 @@ const Layout = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-slate-50 flex overflow-x-clip">
       {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
@@ -80,7 +80,7 @@ const Layout = () => {
       <aside
         className={`${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        } fixed inset-y-0 left-0 z-50 w-64 bg-[#1e3a5f] shadow-xl transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-0 flex flex-col shrink-0`}
+        } fixed inset-y-0 left-0 h-dvh lg:h-auto z-50 w-64 max-w-[85vw] bg-[#1e3a5f] shadow-xl transform transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-0 flex flex-col shrink-0`}
       >
         {/* Logo */}
         <div className="flex items-center justify-between px-5 h-16 bg-[#152a45] border-b border-slate-700/70 shrink-0">
@@ -156,10 +156,6 @@ const Layout = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
               </button>
-              <div className="min-w-0">
-                <h2 className="text-lg sm:text-xl font-bold text-[#1e3a5f] truncate">Vighnotech HRMS</h2>
-                <p className="text-xs sm:text-sm text-slate-500 truncate">Welcome, {user?.fullName}</p>
-              </div>
             </div>
             <div className="flex items-center gap-3 shrink-0">
               <div className="hidden sm:block text-right">

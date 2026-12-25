@@ -11,7 +11,7 @@ const Dashboard = () => {
   const [recentActivities, setRecentActivities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const isAdminOrHR = user?.role === 'admin' || user?.role === 'hr';
+  const isHR = user?.role === 'hr';
 
   const fetchDashboardStats = useCallback(async () => {
     setLoading(true);
@@ -43,14 +43,14 @@ const Dashboard = () => {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-2xl font-bold text-[#1e3a5f]">
-            {isAdminOrHR ? 'Admin / HR Dashboard' : 'My Dashboard'}
-          </h2>
+          <h1 className="text-2xl font-bold text-[#1e3a5f]">
+            Welcome, {user?.fullName || (isHR ? 'HR' : 'Employee')}
+          </h1>
           <p className="text-sm text-slate-500 mt-0.5">
-            {isAdminOrHR
-              ? 'Live workforce metrics from Vighnotech HRMS'
+            {isHR
+              ? 'Live workforce metrics'
               : stats?.hasEmployeeRecord === false
-                ? 'Your user account is active. Contact HR/Admin to link an employee profile.'
+                ? 'Your user account is active. Contact HR to link an employee profile.'
                 : `${stats?.employeeId || ''}${stats?.department ? ` • ${stats.department}` : ''}${stats?.position ? ` • ${stats.position}` : ''}`}
           </p>
         </div>
@@ -77,7 +77,7 @@ const Dashboard = () => {
       )}
 
       {/* Stats Cards */}
-      {isAdminOrHR ? (
+      {isHR ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-5">
           <Link to="/employees" className="bg-white rounded-2xl shadow-sm p-5 border border-slate-200 hover:shadow-md transition-shadow">
             <div className="flex items-center">
@@ -241,7 +241,7 @@ const Dashboard = () => {
       {/* Recent Activities */}
       <div className="bg-white rounded-2xl shadow-sm p-5 sm:p-6 border border-slate-200">
         <h3 className="text-lg font-bold text-[#1e3a5f] mb-4">
-          {isAdminOrHR ? 'Recent Activities' : 'My Recent Activities'}
+          {isHR ? 'Recent Activities' : 'My Recent Activities'}
         </h3>
         {recentActivities.length === 0 ? (
           <div className="text-center py-10">

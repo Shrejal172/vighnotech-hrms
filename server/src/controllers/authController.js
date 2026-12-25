@@ -118,7 +118,7 @@ const login = async (req, res, next) => {
     if (user.accountStatus === 'pending_setup') {
       return res.status(403).json({
         success: false,
-        message: 'Your account setup is incomplete. Please use the one-time setup link provided by HR/Admin.'
+        message: 'Your account setup is incomplete. Please use the one-time setup link provided by HR.'
       });
     }
 
@@ -186,7 +186,7 @@ const setupAccount = async (req, res, next) => {
     if (!user) {
       return res.status(400).json({
         success: false,
-        message: 'Setup link is invalid or has expired. Please ask HR/Admin for a new link.'
+        message: 'Setup link is invalid or has expired. Please ask HR for a new link.'
       });
     }
 
@@ -237,7 +237,7 @@ const verifySetupToken = async (req, res, next) => {
     if (!user) {
       return res.status(400).json({
         success: false,
-        message: 'Setup link is invalid or has expired. Please ask HR/Admin for a new link.'
+        message: 'Setup link is invalid or has expired. Please ask HR for a new link.'
       });
     }
 

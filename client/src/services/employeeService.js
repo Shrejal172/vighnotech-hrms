@@ -5,6 +5,11 @@ export const getEmployees = async (params) => {
   return response.data;
 };
 
+export const getUnlinkedUsers = async () => {
+  const response = await api.get('/employees/unlinked-users');
+  return response.data;
+};
+
 export const getEmployee = async (id) => {
   const response = await api.get(`/employees/${id}`);
   return response.data;

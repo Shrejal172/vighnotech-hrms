@@ -26,7 +26,7 @@ function buildSetupUrl(rawToken) {
  */
 async function findOrProvisionUser({ fullName, email, role = 'employee' }) {
   const normalizedEmail = String(email).trim().toLowerCase();
-  const allowedRole = ['employee', 'hr', 'admin'].includes(role) ? role : 'employee';
+  const allowedRole = ['employee', 'hr'].includes(role) ? role : 'employee';
 
   let user = await User.findOne({ email: normalizedEmail });
   if (user) {

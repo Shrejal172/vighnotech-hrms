@@ -3,6 +3,7 @@ import { getCalendarLeaves } from '../services/leaveService';
 import { useToast } from '../context/ToastContext';
 import { formatDate, toDateInputValue } from '../utils/dateUtils';
 import StatusBadge from './StatusBadge';
+import { FILTER_SELECT_CLASS } from './FilterBar';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_NAMES = [
@@ -176,11 +177,11 @@ const ApprovedLeaveCalendar = ({ departments = [] }) => {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 w-full lg:w-auto">
           <select
             value={departmentFilter}
             onChange={(e) => setDepartmentFilter(e.target.value)}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
+            className={`${FILTER_SELECT_CLASS} lg:w-44`}
           >
             <option value="">All Departments</option>
             {departments.map((dept) => (
@@ -190,7 +191,7 @@ const ApprovedLeaveCalendar = ({ departments = [] }) => {
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
+            className={`${FILTER_SELECT_CLASS} lg:w-44`}
           >
             <option value="">All Leave Types</option>
             <option value="sick">Sick</option>

@@ -12,7 +12,7 @@ const {
 
 // @desc    Get all attendance records with filters
 // @route   GET /api/attendance
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const getAttendance = async (req, res, next) => {
   try {
     const { date, employee, month, year, status, department, role, search } = req.query;
@@ -72,7 +72,7 @@ const getAttendance = async (req, res, next) => {
 
 // @desc    Get employee's own attendance
 // @route   GET /api/attendance/my
-// @access  Private (Employee / Admin / HR with employee record)
+// @access  Private (Employee / HR with employee record)
 const getMyAttendance = async (req, res, next) => {
   try {
     const employee = await Employee.findOne({ user: req.user._id });
@@ -142,7 +142,7 @@ const checkIn = async (req, res, next) => {
     if (!employee) {
       return res.status(404).json({
         success: false,
-        message: 'Employee record not found. Please contact HR/Admin.'
+        message: 'Employee record not found. Please contact HR.'
       });
     }
 
@@ -231,7 +231,7 @@ const checkOut = async (req, res, next) => {
     if (!isSameDay && !attendance.checkInAt) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid check-out: cannot check out a previous day record automatically. Contact HR/Admin.'
+        message: 'Invalid check-out: cannot check out a previous day record automatically. Contact HR.'
       });
     }
 
@@ -262,9 +262,9 @@ const checkOut = async (req, res, next) => {
   }
 };
 
-// @desc    HR/Admin manually create attendance record
+// @desc    HR manually create attendance record
 // @route   POST /api/attendance/manual
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const createManualAttendance = async (req, res, next) => {
   try {
     const { employee, date, checkIn, checkOut, status, notes } = req.body;
@@ -364,9 +364,9 @@ const createManualAttendance = async (req, res, next) => {
   }
 };
 
-// @desc    HR/Admin manually update attendance
+// @desc    HR manually update attendance
 // @route   PUT /api/attendance/:id
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const updateAttendance = async (req, res, next) => {
   try {
     const attendance = await Attendance.findById(req.params.id);
@@ -449,7 +449,7 @@ const updateAttendance = async (req, res, next) => {
 
 // @desc    Delete attendance record
 // @route   DELETE /api/attendance/:id
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const deleteAttendance = async (req, res, next) => {
   try {
     const attendance = await Attendance.findById(req.params.id);

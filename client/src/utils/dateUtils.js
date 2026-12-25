@@ -57,6 +57,22 @@ export function timeToInputValue(timeStr) {
 }
 
 /**
+ * Formats decimal work hours (e.g. 10.03) into "Xh YYm" format (e.g. "10h 02m").
+ * Returns "-" for missing or invalid values.
+ */
+export function formatWorkHours(decimalHours) {
+  if (decimalHours === null || decimalHours === undefined || decimalHours === '') {
+    return '-';
+  }
+  const num = Number(decimalHours);
+  if (Number.isNaN(num) || num < 0) return '-';
+  const totalMinutes = Math.round(num * 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+}
+
+/**
  * Extracts filename from Content-Disposition header safely.
  */
 export function parseDispositionFilename(header, fallback = 'document.pdf') {

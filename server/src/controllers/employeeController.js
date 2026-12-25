@@ -9,7 +9,7 @@ const { removeUploadedFile } = require('../utils/fileUtils');
 
 // @desc    Get all employees with search and filters
 // @route   GET /api/employees
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const getEmployees = async (req, res, next) => {
   try {
     const { department, role, status, search } = req.query;
@@ -48,9 +48,32 @@ const getEmployees = async (req, res, next) => {
   }
 };
 
+// @desc    Get registered employee users without a linked employee profile (for HR onboarding)
+// @route   GET /api/employees/unlinked-users
+// @access  Private (HR)
+const getUnlinkedUsers = async (req, res, next) => {
+  try {
+    const linkedUserIds = await Employee.distinct('user');
+    const users = await User.find({
+      _id: { $nin: linkedUserIds },
+      role: 'employee'
+    })
+      .select('fullName email role accountStatus createdAt')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    res.status(200).json({
+      success: true,
+      users
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Get single employee
 // @route   GET /api/employees/:id
-// @access  Private (Admin, HR, Employee own)
+// @access  Private (HR, Employee own)
 const getEmployee = async (req, res, next) => {
   try {
     const employee = await Employee.findById(req.params.id)
@@ -77,7 +100,7 @@ const getEmployee = async (req, res, next) => {
 
 // @desc    Create new employee (works without prior user registration — safely provisions account)
 // @route   POST /api/employees
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const createEmployee = async (req, res, next) => {
   let provisionedUserId = null;
 
@@ -110,13 +133,13 @@ const createEmployee = async (req, res, next) => {
       });
     }
 
-    const assignedRole = role && ['employee', 'hr', 'admin'].includes(role) ? role : 'employee';
-    if (assignedRole === 'admin' && req.user.role !== 'admin') {
-      return res.status(403).json({
+    if (role !== undefined && !['employee', 'hr'].includes(role)) {
+      return res.status(400).json({
         success: false,
-        message: 'Only Admins can assign the Admin role'
+        message: 'Invalid role. Allowed roles are: employee, hr'
       });
     }
+    const assignedRole = role || 'employee';
 
     const normalizedEmail = String(email).trim().toLowerCase();
 
@@ -147,11 +170,11 @@ const createEmployee = async (req, res, next) => {
         });
       }
 
-      // Sync role safely (do not allow HR to downgrade/modify an existing Admin)
-      if (user.role === 'admin' && req.user.role !== 'admin') {
+      // Do not allow changing another HR account's role when linking
+      if (user.role === 'hr' && user._id.toString() !== req.user._id.toString() && role && role !== user.role) {
         return res.status(403).json({
           success: false,
-          message: 'Only Admins can link or modify an Admin account'
+          message: "You cannot change another HR account's role"
         });
       }
       if (role && user.role !== assignedRole) {
@@ -201,7 +224,7 @@ const createEmployee = async (req, res, next) => {
 
 // @desc    Update employee
 // @route   PUT /api/employees/:id
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const updateEmployee = async (req, res, next) => {
   try {
     const employee = await Employee.findById(req.params.id);
@@ -210,13 +233,11 @@ const updateEmployee = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Employee not found' });
     }
 
-    // Prevent HR from modifying Admin employee records
-    if (employee.role === 'admin' && req.user.role !== 'admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Only Admins can modify an Admin record'
-      });
-    }
+    // Prevent changing another HR account's role
+    const linkedUserForGuard = employee.user ? await User.findById(employee.user).select('role').lean() : null;
+    const isTargetAnotherHR =
+      (employee.role === 'hr' || linkedUserForGuard?.role === 'hr') &&
+      employee.user?.toString() !== req.user._id.toString();
 
     const {
       fullName,
@@ -232,13 +253,13 @@ const updateEmployee = async (req, res, next) => {
     } = req.body;
 
     if (role !== undefined) {
-      if (!['employee', 'hr', 'admin'].includes(role)) {
-        return res.status(400).json({ success: false, message: 'Invalid role' });
+      if (!['employee', 'hr'].includes(role)) {
+        return res.status(400).json({ success: false, message: 'Invalid role. Allowed roles are: employee, hr' });
       }
-      if (role === 'admin' && req.user.role !== 'admin') {
+      if (isTargetAnotherHR && role !== (linkedUserForGuard?.role || employee.role)) {
         return res.status(403).json({
           success: false,
-          message: 'Only Admins can assign the Admin role'
+          message: "You cannot change another HR account's role"
         });
       }
     }
@@ -318,7 +339,7 @@ const updateEmployee = async (req, res, next) => {
 
 // @desc    Regenerate secure account setup link for an employee
 // @route   POST /api/employees/:id/setup-link
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const regenerateSetupLink = async (req, res, next) => {
   try {
     const employee = await Employee.findById(req.params.id);
@@ -331,10 +352,10 @@ const regenerateSetupLink = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Linked user account not found' });
     }
 
-    if (user.role === 'admin' && req.user.role !== 'admin') {
+    if (user.role === 'hr' && user._id.toString() !== req.user._id.toString()) {
       return res.status(403).json({
         success: false,
-        message: 'Only Admins can generate a setup link for an Admin account'
+        message: 'You cannot regenerate a setup link for another HR account'
       });
     }
 
@@ -351,9 +372,9 @@ const regenerateSetupLink = async (req, res, next) => {
   }
 };
 
-// @desc    Delete employee (Admin & HR; HR cannot delete Admin; cannot delete self)
+// @desc    Delete employee (HR can delete employee accounts; cannot delete self or another HR account)
 // @route   DELETE /api/employees/:id
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const deleteEmployee = async (req, res, next) => {
   try {
     const employee = await Employee.findById(req.params.id);
@@ -369,10 +390,11 @@ const deleteEmployee = async (req, res, next) => {
       });
     }
 
-    if (employee.role === 'admin' && req.user.role !== 'admin') {
+    const linkedUserForDelete = employee.user ? await User.findById(employee.user).select('role').lean() : null;
+    if (employee.role === 'hr' || linkedUserForDelete?.role === 'hr') {
       return res.status(403).json({
         success: false,
-        message: 'Only Admins can delete an Admin record'
+        message: 'You cannot delete another HR account'
       });
     }
 
@@ -394,10 +416,10 @@ const deleteEmployee = async (req, res, next) => {
     const linkedUserId = employee.user;
     await employee.deleteOne();
 
-    // Remove linked non-admin user account to prevent orphaned login access
+    // Remove linked employee user account to prevent orphaned login access
     if (linkedUserId) {
       const linkedUser = await User.findById(linkedUserId);
-      if (linkedUser && linkedUser.role !== 'admin') {
+      if (linkedUser && linkedUser.role !== 'hr') {
         await linkedUser.deleteOne();
       }
     }
@@ -413,6 +435,7 @@ const deleteEmployee = async (req, res, next) => {
 
 module.exports = {
   getEmployees,
+  getUnlinkedUsers,
   getEmployee,
   createEmployee,
   updateEmployee,

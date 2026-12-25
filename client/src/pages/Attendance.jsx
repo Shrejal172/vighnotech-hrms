@@ -11,10 +11,11 @@ import {
   deleteAttendance
 } from '../services/attendanceService';
 import { getEmployees } from '../services/employeeService';
-import { formatDate, toDateInputValue, timeToInputValue } from '../utils/dateUtils';
+import { formatDate, formatWorkHours, toDateInputValue, timeToInputValue } from '../utils/dateUtils';
 import Modal from '../components/Modal';
 import ConfirmModal from '../components/ConfirmModal';
 import StatusBadge from '../components/StatusBadge';
+import FilterBar, { FILTER_INPUT_CLASS, FILTER_SELECT_CLASS, FILTER_DATE_CLASS } from '../components/FilterBar';
 
 const INITIAL_MANUAL_FORM = {
   employee: '',
@@ -28,7 +29,7 @@ const INITIAL_MANUAL_FORM = {
 const Attendance = () => {
   const { user } = useAuth();
   const toast = useToast();
-  const isAdminOrHR = user?.role === 'admin' || user?.role === 'hr';
+  const isHR = user?.role === 'hr';
 
   const [attendance, setAttendance] = useState([]);
   const [todayRecord, setTodayRecord] = useState(null);
@@ -37,7 +38,7 @@ const Attendance = () => {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
 
-  // Admin/HR metadata & filters
+  // HR metadata & filters
   const [employees, setEmployees] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [search, setSearch] = useState('');
@@ -61,7 +62,7 @@ const Attendance = () => {
   const fetchAttendanceData = useCallback(async () => {
     setLoading(true);
     try {
-      if (isAdminOrHR) {
+      if (isHR) {
         const params = {};
         if (search.trim()) params.search = search.trim();
         if (departmentFilter) params.department = departmentFilter;
@@ -90,7 +91,7 @@ const Attendance = () => {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdminOrHR, search, departmentFilter, roleFilter, statusFilter, dateFilter, monthFilter]);
+  }, [isHR, search, departmentFilter, roleFilter, statusFilter, dateFilter, monthFilter]);
 
   useEffect(() => {
     const timer = setTimeout(fetchAttendanceData, 200);
@@ -98,14 +99,14 @@ const Attendance = () => {
   }, [fetchAttendanceData]);
 
   useEffect(() => {
-    if (!isAdminOrHR) return;
+    if (!isHR) return;
     getEmployees()
       .then((res) => {
         setEmployees(res.employees || []);
         setDepartments(res.departments || []);
       })
       .catch(() => {});
-  }, [isAdminOrHR]);
+  }, [isHR]);
 
   const handleCheckIn = async () => {
     setActionLoading(true);
@@ -234,15 +235,15 @@ const Attendance = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-[#1e3a5f]">
-            {isAdminOrHR ? 'Attendance Management' : 'My Attendance'}
+            {isHR ? 'Attendance Management' : 'My Attendance'}
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
-            {isAdminOrHR
+            {isHR
               ? 'View, mark, and update employee attendance records'
               : 'Check in, check out, and view your attendance history'}
           </p>
         </div>
-        {isAdminOrHR && (
+        {isHR && (
           <button
             type="button"
             onClick={openManualModal}
@@ -257,11 +258,11 @@ const Attendance = () => {
       </div>
 
       {/* Employee Check-In / Check-Out Panel */}
-      {!isAdminOrHR && (
+      {!isHR && (
         <>
           {!hasEmployeeRecord ? (
             <div className="bg-amber-50 border border-amber-200 rounded-2xl p-5 text-sm text-amber-800">
-              No employee profile is linked to your account yet. Please contact HR/Admin to enable check-in/check-out.
+              No employee profile is linked to your account yet. Please contact HR to enable check-in/check-out.
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -281,9 +282,9 @@ const Attendance = () => {
                       <p className="text-slate-600">
                         Check-Out: <span className="font-semibold text-slate-900">{todayRecord.checkOut || '-'}</span>
                       </p>
-                      {todayRecord.workHours > 0 && (
+                      {todayRecord.checkOut && (
                         <p className="text-slate-600">
-                          Work Hours: <span className="font-semibold text-slate-900">{todayRecord.workHours} hrs</span>
+                          Work Hours: <span className="font-semibold text-slate-900">{formatWorkHours(todayRecord.workHours)}</span>
                         </p>
                       )}
                     </div>
@@ -336,8 +337,8 @@ const Attendance = () => {
                     <p className="text-xl font-bold text-blue-800">{mySummary?.halfDay ?? 0}</p>
                   </div>
                   <div className="p-3 rounded-xl bg-slate-100">
-                    <p className="text-xs text-slate-600">Total Hrs</p>
-                    <p className="text-xl font-bold text-[#1e3a5f]">{mySummary?.totalHours ?? 0}</p>
+                    <p className="text-xs text-slate-600">Total Hours</p>
+                    <p className="text-lg font-bold text-[#1e3a5f] whitespace-nowrap">{formatWorkHours(mySummary?.totalHours ?? 0)}</p>
                   </div>
                 </div>
               </div>
@@ -345,88 +346,80 @@ const Attendance = () => {
           )}
 
           {/* Employee Month Filter */}
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center gap-3">
-            <label className="text-sm font-medium text-slate-700">Filter by Month:</label>
-            <input
-              type="month"
-              value={monthFilter}
-              onChange={(e) => setMonthFilter(e.target.value)}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-            />
-            {monthFilter && (
-              <button
-                type="button"
-                onClick={() => setMonthFilter('')}
-                className="text-xs font-semibold text-[#3b82f6] hover:text-[#1e3a5f]"
-              >
-                Show All
-              </button>
-            )}
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
+            <label className="text-sm font-medium text-slate-700 shrink-0">Filter by Month:</label>
+            <div className="flex items-center gap-3 w-full sm:w-auto">
+              <input
+                type="month"
+                value={monthFilter}
+                onChange={(e) => setMonthFilter(e.target.value)}
+                className={`${FILTER_DATE_CLASS} sm:w-52`}
+              />
+              {monthFilter && (
+                <button
+                  type="button"
+                  onClick={() => setMonthFilter('')}
+                  className="text-xs font-semibold text-[#3b82f6] hover:text-[#1e3a5f] whitespace-nowrap shrink-0"
+                >
+                  Show All
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}
 
-      {/* Admin / HR Search & Filters */}
-      {isAdminOrHR && (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search employee name or ID..."
-              className="sm:col-span-2 px-4 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-            />
-            <select
-              value={departmentFilter}
-              onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-            >
-              <option value="">All Departments</option>
-              {departments.map((dept) => (
-                <option key={dept} value={dept}>{dept}</option>
-              ))}
-            </select>
-            <select
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-            >
-              <option value="">All Roles</option>
-              <option value="employee">Employee</option>
-              <option value="hr">HR</option>
-              <option value="admin">Admin</option>
-            </select>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-            >
-              <option value="">All Statuses</option>
-              <option value="present">Present</option>
-              <option value="late">Late</option>
-              <option value="half-day">Half-Day</option>
-              <option value="absent">Absent</option>
-            </select>
-            <input
-              type="date"
-              value={dateFilter}
-              onChange={(e) => setDateFilter(e.target.value)}
-              className="px-3 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-            />
-          </div>
-          {hasFilters && (
-            <div className="mt-3 flex justify-end">
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="text-xs font-semibold text-[#3b82f6] hover:text-[#1e3a5f]"
-              >
-                Clear filters
-              </button>
-            </div>
-          )}
-        </div>
+      {/* HR Search & Filters */}
+      {isHR && (
+        <FilterBar
+          gridClassName="grid-cols-2 md:grid-cols-4 xl:grid-cols-6"
+          hasFilters={hasFilters}
+          onClear={clearFilters}
+        >
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search employee name or ID..."
+            className={`${FILTER_INPUT_CLASS} col-span-2 md:col-span-4 xl:col-span-2`}
+          />
+          <select
+            value={departmentFilter}
+            onChange={(e) => setDepartmentFilter(e.target.value)}
+            className={FILTER_SELECT_CLASS}
+          >
+            <option value="">All Departments</option>
+            {departments.map((dept) => (
+              <option key={dept} value={dept}>{dept}</option>
+            ))}
+          </select>
+          <select
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value)}
+            className={FILTER_SELECT_CLASS}
+          >
+            <option value="">All Roles</option>
+            <option value="employee">Employee</option>
+            <option value="hr">HR</option>
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className={FILTER_SELECT_CLASS}
+          >
+            <option value="">All Statuses</option>
+            <option value="present">Present</option>
+            <option value="late">Late</option>
+            <option value="half-day">Half-Day</option>
+            <option value="absent">Absent</option>
+          </select>
+          <input
+            type="date"
+            value={dateFilter}
+            onChange={(e) => setDateFilter(e.target.value)}
+            className={FILTER_DATE_CLASS}
+          />
+        </FilterBar>
       )}
 
       {/* Attendance Table */}
@@ -437,10 +430,10 @@ const Attendance = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className={`w-full ${isAdminOrHR ? 'min-w-[820px]' : 'min-w-[580px]'}`}>
+            <table className={`w-full ${isHR ? 'min-w-[820px]' : 'min-w-[580px]'}`}>
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
-                  {isAdminOrHR && (
+                  {isHR && (
                     <>
                       <th className="px-5 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Employee</th>
                       <th className="px-5 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Employee ID</th>
@@ -451,7 +444,7 @@ const Attendance = () => {
                   <th className="px-5 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Check Out</th>
                   <th className="px-5 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Work Hours</th>
                   <th className="px-5 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wide">Status</th>
-                  {isAdminOrHR && (
+                  {isHR && (
                     <th className="px-5 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wide">Actions</th>
                   )}
                 </tr>
@@ -459,7 +452,7 @@ const Attendance = () => {
               <tbody className="divide-y divide-slate-200">
                 {attendance.map((record) => (
                   <tr key={record._id} className="hover:bg-slate-50/80 transition-colors">
-                    {isAdminOrHR && (
+                    {isHR && (
                       <>
                         <td className="px-5 py-3.5 text-sm">
                           <div className="font-semibold text-slate-900">
@@ -485,12 +478,12 @@ const Attendance = () => {
                       {record.checkOut || '-'}
                     </td>
                     <td className="px-5 py-3.5 text-sm text-slate-700 font-medium whitespace-nowrap">
-                      {record.workHours > 0 ? `${record.workHours} hrs` : '-'}
+                      {record.checkOut ? formatWorkHours(record.workHours) : '—'}
                     </td>
                     <td className="px-5 py-3.5">
                       <StatusBadge status={record.status} />
                     </td>
-                    {isAdminOrHR && (
+                    {isHR && (
                       <td className="px-5 py-3.5 text-sm text-right whitespace-nowrap space-x-3">
                         <button
                           type="button"
@@ -521,7 +514,7 @@ const Attendance = () => {
         )}
       </div>
 
-      {/* Mark / Edit Attendance Modal (Admin/HR) */}
+      {/* Mark / Edit Attendance Modal (HR) */}
       <Modal
         isOpen={showModal}
         onClose={closeModal}

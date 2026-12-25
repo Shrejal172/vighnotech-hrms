@@ -1,23 +1,42 @@
 const fs = require('fs');
 const path = require('path');
 
-const UPLOADS_DIR = path.resolve(__dirname, '../../uploads');
+function getUploadsDir() {
+  const configured = process.env.UPLOADS_DIR;
+  return configured
+    ? path.resolve(configured)
+    : path.resolve(__dirname, '../../uploads');
+}
+
+const UPLOADS_DIR = getUploadsDir();
 
 function ensureUploadsDir() {
-  if (!fs.existsSync(UPLOADS_DIR)) {
-    fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  const dir = getUploadsDir();
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
   }
-  return UPLOADS_DIR;
+  return dir;
+}
+
+function isInsideDir(targetPath, baseDir) {
+  if (process.platform === 'win32') {
+    const t = targetPath.toLowerCase();
+    const b = baseDir.toLowerCase();
+    return t.startsWith(b + path.sep) || t === b;
+  }
+  return targetPath.startsWith(baseDir + path.sep) || targetPath === baseDir;
 }
 
 /**
- * Safely resolves a stored file record to an absolute path inside UPLOADS_DIR.
- * Prevents path traversal and handles both legacy relative paths and filenames.
+ * Safely resolves a stored file record to an absolute path inside uploads dir.
+ * Prevents path traversal and handles Windows drive-letter casing & legacy paths.
  */
 function resolveSafeUploadPath(fileRecord) {
   if (!fileRecord) return null;
+  const uploadsDir = getUploadsDir();
+
   const candidate = fileRecord.filename
-    ? path.join(UPLOADS_DIR, path.basename(fileRecord.filename))
+    ? path.join(uploadsDir, path.basename(fileRecord.filename))
     : fileRecord.filepath
       ? path.resolve(fileRecord.filepath)
       : null;
@@ -25,10 +44,18 @@ function resolveSafeUploadPath(fileRecord) {
   if (!candidate) return null;
 
   const resolved = path.resolve(candidate);
-  if (!resolved.startsWith(UPLOADS_DIR + path.sep) && resolved !== UPLOADS_DIR) {
+  if (!isInsideDir(resolved, uploadsDir)) {
     return null;
   }
   return resolved;
+}
+
+function isUploadAvailable(fileRecord) {
+  if (!fileRecord || (!fileRecord.filename && !fileRecord.filepath)) {
+    return false;
+  }
+  const safePath = resolveSafeUploadPath(fileRecord);
+  return Boolean(safePath && fs.existsSync(safePath));
 }
 
 function removeUploadedFile(fileRecord) {
@@ -51,8 +78,10 @@ function sanitizeDownloadFilename(originalName, fallback = 'document.pdf') {
 
 module.exports = {
   UPLOADS_DIR,
+  getUploadsDir,
   ensureUploadsDir,
   resolveSafeUploadPath,
+  isUploadAvailable,
   removeUploadedFile,
   sanitizeDownloadFilename
 };

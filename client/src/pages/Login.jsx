@@ -170,7 +170,7 @@ const Login = () => {
           </form>
 
           <p className="mt-4 text-center text-xs text-slate-500">
-            New employees added by HR/Admin should use their one-time setup link.
+            New employees added by HR should use their one-time setup link.
           </p>
 
           <div className="mt-5 pt-5 border-t border-slate-200 text-center">

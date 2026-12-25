@@ -34,7 +34,7 @@ function App() {
               <Route
                 path="employees"
                 element={
-                  <ProtectedRoute allowedRoles={['admin', 'hr']}>
+                  <ProtectedRoute allowedRoles={['hr']}>
                     <Employees />
                   </ProtectedRoute>
                 }
@@ -42,7 +42,7 @@ function App() {
               <Route
                 path="candidates"
                 element={
-                  <ProtectedRoute allowedRoles={['admin', 'hr']}>
+                  <ProtectedRoute allowedRoles={['hr']}>
                     <Candidates />
                   </ProtectedRoute>
                 }

@@ -6,13 +6,20 @@ const { generateUniqueEmployeeId } = require('../utils/idUtils');
 const { findOrProvisionUser } = require('../utils/accountProvisioning');
 const {
   resolveSafeUploadPath,
+  isUploadAvailable,
   removeUploadedFile,
   sanitizeDownloadFilename
 } = require('../utils/fileUtils');
 
+function serializeCandidate(cand) {
+  const obj = typeof cand.toObject === 'function' ? cand.toObject() : { ...cand };
+  obj.resumeAvailable = isUploadAvailable(obj.resume);
+  return obj;
+}
+
 // @desc    Get all candidates with search and filters
 // @route   GET /api/candidates
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const getCandidates = async (req, res, next) => {
   try {
     const { position, status, search } = req.query;
@@ -41,7 +48,7 @@ const getCandidates = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      candidates,
+      candidates: candidates.map(serializeCandidate),
       positions: positions.filter(Boolean).sort()
     });
   } catch (error) {
@@ -51,7 +58,7 @@ const getCandidates = async (req, res, next) => {
 
 // @desc    Get single candidate
 // @route   GET /api/candidates/:id
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const getCandidate = async (req, res, next) => {
   try {
     const candidate = await Candidate.findById(req.params.id)
@@ -61,7 +68,7 @@ const getCandidate = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Candidate not found' });
     }
 
-    res.status(200).json({ success: true, candidate });
+    res.status(200).json({ success: true, candidate: serializeCandidate(candidate) });
   } catch (error) {
     next(error);
   }
@@ -69,7 +76,7 @@ const getCandidate = async (req, res, next) => {
 
 // @desc    Create new candidate
 // @route   POST /api/candidates
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const createCandidate = async (req, res, next) => {
   try {
     const { fullName, email, phone, appliedPosition, experience, status, notes } = req.body;
@@ -107,7 +114,7 @@ const createCandidate = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: 'Candidate added successfully',
-      candidate
+      candidate: serializeCandidate(candidate)
     });
   } catch (error) {
     if (req.file) removeUploadedFile({ filename: req.file.filename, filepath: req.file.path });
@@ -117,7 +124,7 @@ const createCandidate = async (req, res, next) => {
 
 // @desc    Update candidate
 // @route   PUT /api/candidates/:id
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const updateCandidate = async (req, res, next) => {
   try {
     const candidate = await Candidate.findById(req.params.id);
@@ -172,7 +179,7 @@ const updateCandidate = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: 'Candidate updated successfully',
-      candidate: updated
+      candidate: serializeCandidate(updated)
     });
   } catch (error) {
     if (req.file) removeUploadedFile({ filename: req.file.filename, filepath: req.file.path });
@@ -182,7 +189,7 @@ const updateCandidate = async (req, res, next) => {
 
 // @desc    Delete candidate
 // @route   DELETE /api/candidates/:id
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const deleteCandidate = async (req, res, next) => {
   try {
     const candidate = await Candidate.findById(req.params.id);
@@ -204,7 +211,7 @@ const deleteCandidate = async (req, res, next) => {
 
 // @desc    Download candidate resume (protected)
 // @route   GET /api/candidates/:id/resume
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const downloadResume = async (req, res, next) => {
   try {
     const candidate = await Candidate.findById(req.params.id);
@@ -233,7 +240,7 @@ const downloadResume = async (req, res, next) => {
 
 // @desc    Convert selected candidate to employee (works even if candidate never registered)
 // @route   POST /api/candidates/:id/convert
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const convertToEmployee = async (req, res, next) => {
   let provisionedUserId = null;
 
@@ -260,14 +267,13 @@ const convertToEmployee = async (req, res, next) => {
     }
 
     const { department, position, salary, role, joinDate, phone, address } = req.body || {};
-    const assignedRole = role && ['employee', 'hr', 'admin'].includes(role) ? role : 'employee';
-
-    if (assignedRole === 'admin' && req.user.role !== 'admin') {
-      return res.status(403).json({
+    if (role !== undefined && !['employee', 'hr'].includes(role)) {
+      return res.status(400).json({
         success: false,
-        message: 'Only Admins can assign the Admin role'
+        message: 'Invalid role. Allowed roles are: employee, hr'
       });
     }
+    const assignedRole = role || 'employee';
 
     const numericSalary = salary !== undefined && salary !== '' ? Number(salary) : 0;
     if (Number.isNaN(numericSalary) || numericSalary < 0) {
@@ -303,13 +309,13 @@ const convertToEmployee = async (req, res, next) => {
           message: `An employee record already exists for this user account (${existingByUser.employeeId})`
         });
       }
+      if (user.role === 'hr' && user._id.toString() !== req.user._id.toString() && role && role !== user.role) {
+        return res.status(403).json({
+          success: false,
+          message: "You cannot change another HR account's role"
+        });
+      }
       if (role && user.role !== assignedRole) {
-        if (user.role === 'admin' && req.user.role !== 'admin') {
-          return res.status(403).json({
-            success: false,
-            message: 'Only Admins can modify an Admin account'
-          });
-        }
         user.role = assignedRole;
         await user.save({ validateBeforeSave: false });
       }

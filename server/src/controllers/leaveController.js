@@ -8,13 +8,20 @@ const {
 } = require('../utils/timeUtils');
 const {
   resolveSafeUploadPath,
+  isUploadAvailable,
   removeUploadedFile,
   sanitizeDownloadFilename
 } = require('../utils/fileUtils');
 
+function serializeLeave(leave) {
+  const obj = typeof leave.toObject === 'function' ? leave.toObject() : { ...leave };
+  obj.documentAvailable = isUploadAvailable(obj.document);
+  return obj;
+}
+
 // @desc    Get all leave requests with search & filters
 // @route   GET /api/leaves
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const getLeaves = async (req, res, next) => {
   try {
     const { status, type, employee, department, role, search } = req.query;
@@ -53,7 +60,7 @@ const getLeaves = async (req, res, next) => {
       .populate('createdBy', 'fullName role')
       .sort({ createdAt: -1 });
 
-    res.status(200).json({ success: true, leaves });
+    res.status(200).json({ success: true, leaves: leaves.map(serializeLeave) });
   } catch (error) {
     next(error);
   }
@@ -61,7 +68,7 @@ const getLeaves = async (req, res, next) => {
 
 // @desc    Get approved leaves for calendar (proper multi-day overlap query)
 // @route   GET /api/leaves/calendar
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const getCalendarLeaves = async (req, res, next) => {
   try {
     const { month, year, department, type } = req.query;
@@ -88,7 +95,7 @@ const getCalendarLeaves = async (req, res, next) => {
       .populate('employee', 'fullName employeeId department position role')
       .sort({ startDate: 1 });
 
-    res.status(200).json({ success: true, leaves });
+    res.status(200).json({ success: true, leaves: leaves.map(serializeLeave) });
   } catch (error) {
     next(error);
   }
@@ -120,7 +127,7 @@ const getMyLeaves = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      leaves,
+      leaves: leaves.map(serializeLeave),
       hasEmployeeRecord: true
     });
   } catch (error) {
@@ -128,18 +135,18 @@ const getMyLeaves = async (req, res, next) => {
   }
 };
 
-// @desc    Create leave request (Employees for self; Admin/HR on behalf of any employee)
+// @desc    Create leave request (Employees for self; HR on behalf of any employee)
 // @route   POST /api/leaves
 // @access  Private
 const createLeave = async (req, res, next) => {
   try {
     const { type, startDate, endDate, reason, employee: requestedEmployeeId } = req.body;
-    const isAdminOrHR = req.user.role === 'admin' || req.user.role === 'hr';
+    const isHR = req.user.role === 'hr';
 
     let targetEmployee = null;
 
     if (requestedEmployeeId) {
-      if (!isAdminOrHR) {
+      if (!isHR) {
         if (req.file) removeUploadedFile({ filename: req.file.filename, filepath: req.file.path });
         return res.status(403).json({
           success: false,
@@ -160,9 +167,9 @@ const createLeave = async (req, res, next) => {
         if (req.file) removeUploadedFile({ filename: req.file.filename, filepath: req.file.path });
         return res.status(400).json({
           success: false,
-          message: isAdminOrHR
+          message: isHR
             ? 'Please select an employee for this leave request'
-            : 'Employee record not found. Please contact HR/Admin.'
+            : 'Employee record not found. Please contact HR.'
         });
       }
     }
@@ -244,7 +251,7 @@ const createLeave = async (req, res, next) => {
     res.status(201).json({
       success: true,
       message: 'Leave request submitted successfully',
-      leave: populated
+      leave: serializeLeave(populated)
     });
   } catch (error) {
     if (req.file) removeUploadedFile({ filename: req.file.filename, filepath: req.file.path });
@@ -254,7 +261,7 @@ const createLeave = async (req, res, next) => {
 
 // @desc    Approve/Reject leave
 // @route   PUT /api/leaves/:id
-// @access  Private (Admin, HR)
+// @access  Private (HR)
 const updateLeaveStatus = async (req, res, next) => {
   try {
     const { status, remarks } = req.body;
@@ -292,14 +299,14 @@ const updateLeaveStatus = async (req, res, next) => {
     res.status(200).json({
       success: true,
       message: `Leave request ${status} successfully`,
-      leave: populated
+      leave: serializeLeave(populated)
     });
   } catch (error) {
     next(error);
   }
 };
 
-// @desc    Delete leave request (Admin/HR any; Employee own pending only)
+// @desc    Delete leave request (HR any; Employee own pending only)
 // @route   DELETE /api/leaves/:id
 // @access  Private
 const deleteLeave = async (req, res, next) => {
@@ -335,7 +342,7 @@ const deleteLeave = async (req, res, next) => {
 
 // @desc    Download leave supporting document (protected)
 // @route   GET /api/leaves/:id/document
-// @access  Private (Admin, HR, Employee own)
+// @access  Private (HR, Employee own)
 const downloadDocument = async (req, res, next) => {
   try {
     const leave = await Leave.findById(req.params.id);

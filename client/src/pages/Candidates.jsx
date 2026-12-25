@@ -7,13 +7,13 @@ import {
   downloadResume,
   convertToEmployee
 } from '../services/candidateService';
-import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatDate, toDateInputValue, extractErrorMessage } from '../utils/dateUtils';
 import Modal from '../components/Modal';
 import ConfirmModal from '../components/ConfirmModal';
 import SetupLinkModal from '../components/SetupLinkModal';
 import StatusBadge from '../components/StatusBadge';
+import FilterBar, { FILTER_INPUT_CLASS, FILTER_SELECT_CLASS } from '../components/FilterBar';
 
 const INITIAL_FORM = {
   fullName: '',
@@ -39,9 +39,7 @@ const INITIAL_CONVERT_FORM = {
 const MAX_PDF_BYTES = 5 * 1024 * 1024;
 
 const Candidates = () => {
-  const { user } = useAuth();
   const toast = useToast();
-  const isAdmin = user?.role === 'admin';
   const fileInputRef = useRef(null);
 
   const [candidates, setCandidates] = useState([]);
@@ -305,51 +303,42 @@ const Candidates = () => {
       </div>
 
       {/* Search & Filters */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, email, or phone..."
-            className="sm:col-span-2 px-4 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-          />
-          <select
-            value={positionFilter}
-            onChange={(e) => setPositionFilter(e.target.value)}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-          >
-            <option value="">All Positions</option>
-            {positions.map((pos) => (
-              <option key={pos} value={pos}>{pos}</option>
-            ))}
-          </select>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
-          >
-            <option value="">All Statuses</option>
-            <option value="Applied">Applied</option>
-            <option value="Shortlisted">Shortlisted</option>
-            <option value="Interview">Interview</option>
-            <option value="Selected">Selected</option>
-            <option value="Rejected">Rejected</option>
-            <option value="Converted">Converted</option>
-          </select>
-        </div>
-        {hasFilters && (
-          <div className="mt-3 flex justify-end">
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="text-xs font-semibold text-[#3b82f6] hover:text-[#1e3a5f]"
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
-      </div>
+      <FilterBar
+        gridClassName="grid-cols-2 md:grid-cols-4"
+        hasFilters={hasFilters}
+        onClear={clearFilters}
+      >
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search name, email, or phone..."
+          className={`${FILTER_INPUT_CLASS} col-span-2`}
+        />
+        <select
+          value={positionFilter}
+          onChange={(e) => setPositionFilter(e.target.value)}
+          className={FILTER_SELECT_CLASS}
+        >
+          <option value="">All Positions</option>
+          {positions.map((pos) => (
+            <option key={pos} value={pos}>{pos}</option>
+          ))}
+        </select>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className={FILTER_SELECT_CLASS}
+        >
+          <option value="">All Statuses</option>
+          <option value="Applied">Applied</option>
+          <option value="Shortlisted">Shortlisted</option>
+          <option value="Interview">Interview</option>
+          <option value="Selected">Selected</option>
+          <option value="Rejected">Rejected</option>
+          <option value="Converted">Converted</option>
+        </select>
+      </FilterBar>
 
       {/* Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
@@ -374,6 +363,7 @@ const Candidates = () => {
               <tbody className="divide-y divide-slate-200">
                 {candidates.map((candidate) => {
                   const hasResume = Boolean(candidate.resume?.filename || candidate.resume?.filepath);
+                  const resumeAvailable = candidate.resumeAvailable !== false && hasResume;
                   const canConvert = candidate.status === 'Selected' && !candidate.convertedEmployee;
 
                   return (
@@ -389,7 +379,7 @@ const Candidates = () => {
                       <td className="px-5 py-3.5 text-sm text-slate-700">{candidate.appliedPosition}</td>
                       <td className="px-5 py-3.5 text-sm text-slate-600">{candidate.experience || '-'}</td>
                       <td className="px-5 py-3.5 text-sm">
-                        {hasResume ? (
+                        {resumeAvailable ? (
                           <button
                             type="button"
                             onClick={() => handleDownloadResume(candidate)}
@@ -400,6 +390,13 @@ const Candidates = () => {
                             </svg>
                             Download PDF
                           </button>
+                        ) : hasResume ? (
+                          <span
+                            className="inline-flex items-center gap-1 text-xs font-medium text-amber-700"
+                            title="File metadata exists, but PDF is missing on server. Edit candidate to re-upload."
+                          >
+                            File missing (re-upload)
+                          </span>
                         ) : (
                           <span className="text-xs text-slate-400">Not uploaded</span>
                         )}
@@ -634,7 +631,7 @@ const Candidates = () => {
               <div className="sm:col-span-2">
                 <dt className="text-xs font-semibold text-slate-500 uppercase">Resume</dt>
                 <dd className="mt-1">
-                  {viewingCandidate.resume?.filename || viewingCandidate.resume?.filepath ? (
+                  {viewingCandidate.resumeAvailable ? (
                     <button
                       type="button"
                       onClick={() => handleDownloadResume(viewingCandidate)}
@@ -645,6 +642,10 @@ const Candidates = () => {
                       </svg>
                       {viewingCandidate.resume.originalName || 'Download Resume PDF'}
                     </button>
+                  ) : (viewingCandidate.resume?.filename || viewingCandidate.resume?.filepath) ? (
+                    <span className="text-sm text-amber-700 font-medium">
+                      Resume file ({viewingCandidate.resume.originalName || 'PDF'}) is missing on the server. Edit candidate to re-upload.
+                    </span>
                   ) : (
                     <span className="text-slate-400">No resume uploaded</span>
                   )}
@@ -738,7 +739,7 @@ const Candidates = () => {
               <input
                 type="number"
                 min="0"
-                step="0.01"
+                step="1"
                 value={convertForm.salary}
                 onChange={(e) => setConvertForm({ ...convertForm, salary: e.target.value })}
                 className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-[#3b82f6] focus:outline-none"
@@ -755,7 +756,6 @@ const Candidates = () => {
               >
                 <option value="employee">Employee</option>
                 <option value="hr">HR</option>
-                {isAdmin && <option value="admin">Admin</option>}
               </select>
             </div>
             <div>

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   getEmployees,
+  getUnlinkedUsers,
   getEmployee,
   createEmployee,
   updateEmployee,
@@ -11,11 +12,12 @@ const {
 const protect = require('../middleware/auth');
 const authorize = require('../middleware/authorize');
 
-router.get('/', protect, authorize('admin', 'hr'), getEmployees);
+router.get('/', protect, authorize('hr'), getEmployees);
+router.get('/unlinked-users', protect, authorize('hr'), getUnlinkedUsers);
 router.get('/:id', protect, getEmployee);
-router.post('/', protect, authorize('admin', 'hr'), createEmployee);
-router.put('/:id', protect, authorize('admin', 'hr'), updateEmployee);
-router.post('/:id/setup-link', protect, authorize('admin', 'hr'), regenerateSetupLink);
-router.delete('/:id', protect, authorize('admin', 'hr'), deleteEmployee);
+router.post('/', protect, authorize('hr'), createEmployee);
+router.put('/:id', protect, authorize('hr'), updateEmployee);
+router.post('/:id/setup-link', protect, authorize('hr'), regenerateSetupLink);
+router.delete('/:id', protect, authorize('hr'), deleteEmployee);
 
 module.exports = router;

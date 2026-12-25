@@ -13,7 +13,7 @@ const getDashboardStats = async (req, res, next) => {
     const todayStart = parseDateStart(new Date());
     const todayEnd = parseDateEnd(new Date());
 
-    if (userRole === 'admin' || userRole === 'hr') {
+    if (userRole === 'hr') {
       const [
         totalEmployees,
         activeEmployees,

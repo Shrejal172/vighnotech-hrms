@@ -13,12 +13,12 @@ const protect = require('../middleware/auth');
 const authorize = require('../middleware/authorize');
 const upload = require('../middleware/upload');
 
-router.get('/', protect, authorize('admin', 'hr'), getCandidates);
-router.get('/:id', protect, authorize('admin', 'hr'), getCandidate);
-router.post('/', protect, authorize('admin', 'hr'), upload.single('resume'), createCandidate);
-router.put('/:id', protect, authorize('admin', 'hr'), upload.single('resume'), updateCandidate);
-router.delete('/:id', protect, authorize('admin', 'hr'), deleteCandidate);
-router.get('/:id/resume', protect, authorize('admin', 'hr'), downloadResume);
-router.post('/:id/convert', protect, authorize('admin', 'hr'), convertToEmployee);
+router.get('/', protect, authorize('hr'), getCandidates);
+router.get('/:id', protect, authorize('hr'), getCandidate);
+router.post('/', protect, authorize('hr'), upload.single('resume'), createCandidate);
+router.put('/:id', protect, authorize('hr'), upload.single('resume'), updateCandidate);
+router.delete('/:id', protect, authorize('hr'), deleteCandidate);
+router.get('/:id/resume', protect, authorize('hr'), downloadResume);
+router.post('/:id/convert', protect, authorize('hr'), convertToEmployee);
 
 module.exports = router;
